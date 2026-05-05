@@ -1,0 +1,1362 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Hexxagon Arena</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#030e28;color:#c0cee6;font-family:'Consolas','Courier New',monospace;font-size:12px;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+#bar{display:flex;align-items:center;gap:8px;padding:7px 14px;background:#050d22;border-bottom:1px solid #0f2044;flex-shrink:0;flex-wrap:wrap}
+#bar-title{font-size:14px;font-weight:700;color:#6aacee;letter-spacing:.12em;margin-right:4px}
+.sep{color:#1a2d50;user-select:none}
+.btn{font-family:inherit;font-size:12px;padding:4px 13px;border:1px solid #132040;background:#080f26;color:#6888aa;border-radius:3px;cursor:pointer;white-space:nowrap;transition:0.2s}
+.btn:hover{background:#0b1630;color:#99bbdd}
+.btn.go{border-color:#1e4480;color:#5599dd}
+.btn.go:hover{background:#0d1c42;color:#88ccff}
+.btn.stop{border-color:#602020;color:#dd5555}
+.btn.stop:hover{background:#2a0a0a;color:#ff8888;border-color:#803030}
+select{font-family:inherit;font-size:11px;padding:3px 7px;border:1px solid #132040;background:#080f26;color:#6888aa;border-radius:3px;cursor:pointer}
+label{color:#3a5070;font-size:11px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;vertical-align:middle;margin-right:4px;flex-shrink:0}
+.dot.g{background:radial-gradient(circle,#33dd66,#178830)}
+.dot.r{background:radial-gradient(circle,#ee4433,#aa1a10)}
+#main{display:flex;flex:1;overflow:hidden}
+#board-side{display:flex;flex-direction:column;flex:0 0 auto;align-items:center;justify-content:center;padding:10px;background:#03112e;min-width:300px}
+#score-row{display:flex;align-items:center;gap:12px;margin-bottom:8px;font-size:12px}
+.score-box{display:flex;align-items:center;gap:5px;padding:4px 12px;border:1px solid #0f2044;border-radius:20px;background:#05111e}
+.score-box.active{border-color:#1e4480;background:#071a38}
+.score-num{font-size:18px;font-weight:700;min-width:22px;text-align:center;line-height:1}
+.score-num.g{color:#33dd66}
+.score-num.r{color:#ee5544}
+.score-label{color:#3a5070;font-size:10px;letter-spacing:.06em}
+#status{font-size:11px;color:#3a5478;padding:3px 10px;border:1px solid #0a1a38;border-radius:20px;background:#03091a;min-width:140px;text-align:center;letter-spacing:.05em}
+canvas{display:block;cursor:default}
+#log-side{display:flex;flex-direction:column;flex:1;overflow:hidden;border-left:1px solid #0f2044}
+#log-head{display:flex;align-items:baseline;justify-content:space-between;padding:6px 12px;background:#050d22;border-bottom:1px solid #0f2044;flex-shrink:0}
+#log-head-title{color:#3a5478;font-size:10px;letter-spacing:.1em}
+#game-label{color:#1e3860;font-size:10px}
+#log{flex:1;overflow-y:auto;padding:4px 0}
+#log::-webkit-scrollbar{width:5px}
+#log::-webkit-scrollbar-track{background:#03091a}
+#log::-webkit-scrollbar-thumb{background:#0f2044;border-radius:3px}
+.lrow{display:grid;grid-template-columns:26px 100px 48px 90px 30px 38px 60px 50px 52px;align-items:center;padding:1px 8px;gap:2px;font-size:11px;line-height:1.7;cursor:default}
+.lrow:hover{background:#060f28}
+.lrow.hdr{color:#1e3860;font-size:10px;border-bottom:1px solid #0a1a38;position:sticky;top:0;background:#050d22;z-index:1;padding-top:3px;padding-bottom:3px}
+.lrow .n{color:#1e3860;text-align:right}
+.lrow .who{font-weight:600}
+.lrow .who.g{color:#28bb55}
+.lrow .who.r{color:#cc3322}
+.lrow .tp{color:#3a5070}
+.lrow .tp.clone{color:#2a7a44}
+.lrow .tp.jump{color:#7a6a12}
+.lrow .mv{color:#3a5878;font-size:10px}
+.lrow .cap{color:#996622}
+.lrow .sc{color:#2a4868}
+.lrow .ev{font-size:10px}
+.lrow .ev.pos{color:#1e7a40}
+.lrow .ev.neg{color:#882211}
+.lrow .ev.neu{color:#3a5070}
+.lrow .ev.win{color:#33ff66;font-weight:700}
+.lrow .ev.loss{color:#ff4444;font-weight:700}
+.lrow .tm{color:#1e4060;text-align:right;font-size:10px}
+.lrow .nd{color:#162840;text-align:right;font-size:10px}
+.lrow-sub{font-size:9px;color:#4a7090;padding:0 8px 6px 36px;border-bottom:1px solid #0a132c;line-height:1.3}
+.lrow-sub .pv{color:#6a8ba8}
+.lrow-sub .deep-tag{color:#44aaff;font-weight:600}
+.lrow-sub .master-tag{color:#ddaa33;font-weight:600}
+.lsep{padding:2px 8px;color:#0f2044;font-size:10px;letter-spacing:.06em;border-top:1px solid #080f22;border-bottom:1px solid #080f22;margin:2px 0;background:#030c1e}
+.lresult{padding:4px 8px;font-size:11px;font-weight:700;letter-spacing:.06em}
+.lresult.w1{color:#33dd66;background:rgba(20,140,60,.08);border-left:2px solid #33dd66}
+.lresult.w2{color:#ee5544;background:rgba(160,40,20,.08);border-left:2px solid #ee5544}
+.lresult.draw{color:#6699cc;background:rgba(50,100,180,.08);border-left:2px solid #336}
+#stats{display:flex;gap:16px;padding:5px 12px;background:#050d22;border-top:1px solid #0f2044;flex-shrink:0;font-size:10px;color:#1e3860;flex-wrap:wrap}
+#stats span{white-space:nowrap}
+#stats .hi{color:#2a4a7a}
+</style>
+</head>
+<body>
+
+<div id="bar">
+  <span id="bar-title">HEXXAGON ARENA</span>
+  <span class="sep">|</span>
+  <button class="btn" onclick="location.href='hexxagon_v2-2.html'">← НАЗАД</button>
+  <span class="sep">|</span>
+  <button class="btn go" onclick="newGame()">▶ НОВАЯ ИГРА</button>
+  <button class="btn stop" onclick="stopGame()">⏹ СТОП</button>
+  <button class="btn" id="btn-pause" onclick="togglePause()">⏸ ПАУЗА</button>
+  <span class="sep">|</span>
+  <label><span class="dot g"></span>Зелёные:</label>
+  <select id="p1sel">
+    <option value="deep">Deep AI</option>
+    <option value="master">Master AI</option>
+    <option value="ultra">Ultra AI ⚡</option>
+    <option value="human">Человек</option>
+  </select>
+  <label><span class="dot r"></span>Красные:</label>
+  <select id="p2sel">
+    <option value="master">Master AI</option>
+    <option value="ultra">Ultra AI ⚡</option>
+    <option value="deep">Deep AI</option>
+    <option value="human">Человек</option>
+  </select>
+  <span class="sep">|</span>
+  <button class="btn" onclick="exportLog()">💾 Лог</button>
+</div>
+
+<div id="main">
+  <div id="board-side">
+    <div id="score-row">
+      <div class="score-box" id="sb1">
+        <span class="dot g"></span>
+        <span class="score-num g" id="sc1">—</span>
+        <span class="score-label">ЗЕЛ</span>
+      </div>
+      <div id="status">—</div>
+      <div class="score-box" id="sb2">
+        <span class="score-label">КР</span>
+        <span class="score-num r" id="sc2">—</span>
+        <span class="dot r"></span>
+      </div>
+    </div>
+    <canvas id="gc"></canvas>
+  </div>
+  <div id="log-side">
+    <div id="log-head">
+      <span id="log-head-title">ЛОГ</span>
+      <span id="game-label"></span>
+    </div>
+    <div id="log">
+      <div class="lrow hdr"><span class="n">#</span><span>Игрок</span><span>Тип</span><span>Ход</span><span>+cap</span><span>Счёт</span><span>Eval</span><span>Время</span><span>Узлы</span></div>
+    </div>
+    <div id="stats"></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+// ╔═══════════════════════════════════════════════════════════════════╗
+// ║  SECTION 1 — CONSTANTS & HEX GRID                               ║
+// ╚═══════════════════════════════════════════════════════════════════╝
+const RAD=4, NC=61, SQRT3=Math.sqrt(3);
+const DIR6=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
+const DIR12=[[2,0],[2,-1],[2,-2],[1,1],[1,-2],[0,2],[0,-2],[-1,2],[-1,-1],[-2,2],[-2,1],[-2,0]];
+const WIN_ELIM=100000, WIN_BOARD=500000;
+
+const QC=new Int8Array(NC), RC=new Int8Array(NC), IDX={};
+{let i=0;for(let q=-RAD;q<=RAD;q++)for(let r=-RAD;r<=RAD;r++)
+  if(Math.max(Math.abs(q),Math.abs(r),Math.abs(-q-r))<=RAD){IDX[q+','+r]=i;QC[i]=q;RC[i]=r;i++}}
+
+const ADJ6=new Array(NC), ADJ12=new Array(NC);
+for(let i=0;i<NC;i++){
+  ADJ6[i]=[];ADJ12[i]=[];
+  for(const[dq,dr]of DIR6){const k=(QC[i]+dq)+','+(RC[i]+dr);if(k in IDX)ADJ6[i].push(IDX[k])}
+  for(const[dq,dr]of DIR12){const k=(QC[i]+dq)+','+(RC[i]+dr);if(k in IDX)ADJ12[i].push(IDX[k])}
+}
+
+// ╔═══════════════════════════════════════════════════════════════════╗
+// ║  SECTION 2 — BOARD (dict-based, for game state)                  ║
+// ╚═══════════════════════════════════════════════════════════════════╝
+function hk(q,r){return q+','+r}
+function pk(k){const p=k.split(',');return{q:+p[0],r:+p[1]}}
+
+const STD_BLOCKED=new Set(['0,0']);
+const STD_P1=[[-4,0],[0,-4],[-4,4]];
+const STD_P2=[[4,0],[4,-4],[0,4]];
+
+function createBoard(){
+  const b={};
+  for(let q=-RAD;q<=RAD;q++)for(let r=-RAD;r<=RAD;r++){
+    if(Math.max(Math.abs(q),Math.abs(r),Math.abs(-q-r))>RAD)continue;
+    const k=hk(q,r);b[k]=STD_BLOCKED.has(k)?-1:0;
+  }
+  STD_P1.forEach(([q,r])=>{b[hk(q,r)]=1});
+  STD_P2.forEach(([q,r])=>{b[hk(q,r)]=2});
+  return b;
+}
+
+function allMovesBd(b,pl){
+  const mv=[];
+  for(const k in b){
+    if(b[k]!==pl)continue;const{q,r}=pk(k);
+    for(const[dq,dr]of DIR6){const t=hk(q+dq,r+dr);if(t in b&&b[t]===0)mv.push({fq:q,fr:r,tq:q+dq,tr:r+dr,type:'clone'})}
+    for(const[dq,dr]of DIR12){const t=hk(q+dq,r+dr);if(t in b&&b[t]===0)mv.push({fq:q,fr:r,tq:q+dq,tr:r+dr,type:'jump'})}
+  }return mv;
+}
+
+function applyMoveBd(b,mv){
+  const nb={...b},pl=nb[hk(mv.fq,mv.fr)],op=3-pl;
+  nb[hk(mv.tq,mv.tr)]=pl;
+  if(mv.type==='jump')nb[hk(mv.fq,mv.fr)]=0;
+  let caps=0;
+  for(const[dq,dr]of DIR6){const k=hk(mv.tq+dq,mv.tr+dr);if(k in nb&&nb[k]===op){nb[k]=pl;caps++}}
+  return{board:nb,caps};
+}
+
+function countBd(b){let p1=0,p2=0,em=0;for(const k in b){if(b[k]===1)p1++;else if(b[k]===2)p2++;else if(b[k]===0)em++}return{p1,p2,em}}
+function fillBoard(b,w){for(const k in b)if(b[k]===0)b[k]=w}
+
+// ╔═══════════════════════════════════════════════════════════════════╗
+// ║  SECTION 3 — ARRAY BOARD & ZOBRIST (for AI search)               ║
+// ╚═══════════════════════════════════════════════════════════════════╝
+function toArr(b){const a=new Int8Array(NC);for(let i=0;i<NC;i++){const k=QC[i]+','+RC[i];a[i]=k in b?b[k]:0}return a}
+
+const ZOB=new Int32Array(NC*4), ZSIDE=(Math.random()*2147483647)|0;
+for(let i=0;i<ZOB.length;i++)ZOB[i]=(Math.random()*2147483647)|0;
+
+function arrHash(a,side){let h=side?ZSIDE:0;for(let i=0;i<NC;i++)h^=ZOB[i*4+(a[i]+1)];return h}
+
+function arrHasMoves(a,pl){
+  for(let i=0;i<NC;i++){if(a[i]!==pl)continue;
+    for(const j of ADJ6[i])if(a[j]===0)return true;
+    for(const j of ADJ12[i])if(a[j]===0)return true;
+  }return false;
+}
+
+function countEmpty(a){let n=0;for(let i=0;i<NC;i++)if(a[i]===0)n++;return n}
+function countPlayer(a,pl){let n=0;for(let i=0;i<NC;i++)if(a[i]===pl)n++;return n}
+
+const _mobBuf=new Uint8Array(NC);
+function countUniqueMoves(a,pl){
+  _mobBuf.fill(0);let c=0;
+  for(let i=0;i<NC;i++){if(a[i]!==0)continue;
+    for(const nb of ADJ6[i])if(a[nb]===pl){c++;_mobBuf[i]=1;break}}
+  for(let i=0;i<NC;i++){if(a[i]!==pl)continue;
+    for(const to of ADJ12[i]){if(a[to]!==0||_mobBuf[to])continue;_mobBuf[to]=1;c++}}
+  return c;
+}
+
+function arrMoves(a,pl){
+  const op=3-pl,moves=[],cd=new Uint8Array(NC);
+  for(let to=0;to<NC;to++){
+    if(a[to]!==0)continue;let from=-1,caps=0;
+    for(const nb of ADJ6[to]){if(a[nb]===pl&&from===-1)from=nb;if(a[nb]===op)caps++}
+    if(from!==-1){moves.push({from,to,isClone:true,caps});cd[to]=1}
+  }
+  for(let i=0;i<NC;i++){if(a[i]!==pl)continue;
+    for(const to of ADJ12[i]){
+      if(a[to]!==0||cd[to])continue;let caps=0;
+      for(const nb of ADJ6[to])if(a[nb]===op)caps++;
+      moves.push({from:i,to,isClone:false,caps});
+    }
+  }return moves;
+}
+
+function arrApply(a,from,to,isClone){
+  const b=new Int8Array(a),pl=b[from],op=3-pl;
+  b[to]=pl;if(!isClone)b[from]=0;
+  for(const nb of ADJ6[to])if(b[nb]===op)b[nb]=pl;
+  return b;
+}
+
+function _cfn(a,idx,pl){let n=0;for(const nb of ADJ6[idx])if(a[nb]===pl)n++;return n}
+
+// ╔═══════════════════════════════════════════════════════════════════╗
+// ║  SECTION 4 — POSITION SCORE TABLE (for Master AI)                ║
+// ╚═══════════════════════════════════════════════════════════════════╝
+const PST=new Int16Array(NC);
+(function(){for(let i=0;i<NC;i++){
+  const q=QC[i],r=RC[i],s=-q-r,d=Math.max(Math.abs(q),Math.abs(r),Math.abs(s));
+  PST[i]=[0,2,5,10,15][d]+(d===RAD&&(q===0||r===0||s===0)?35:d===RAD?12:0);
+}})();
+
+const CENTER_W=new Int8Array(NC);
+(function(){for(let i=0;i<NC;i++){
+  const q=QC[i],r=RC[i],s=-q-r,d=Math.max(Math.abs(q),Math.abs(r),Math.abs(s));
+  CENTER_W[i]=RAD-d; // 4=центр, 0=край
+}})();
+
+// ╔═══════════════════════════════════════════════════════════════════╗
+// ║  SECTION 4b — BITBOARD TABLES                                   ║
+// ║  Int32-пара на 61 клетку: lo=биты 0-30, hi=биты 0-29            ║
+// ╚═══════════════════════════════════════════════════════════════════╝
+const BB_LO=new Int32Array(NC),BB_HI=new Int32Array(NC);
+const ADJ6_LO=new Int32Array(NC),ADJ6_HI=new Int32Array(NC);
+const ADJ12_LO=new Int32Array(NC),ADJ12_HI=new Int32Array(NC);
+let VALID_LO=0,VALID_HI=0;
+(function(){
+  for(let i=0;i<NC;i++){BB_LO[i]=i<31?1<<i:0;BB_HI[i]=i>=31?1<<(i-31):0;VALID_LO|=BB_LO[i];VALID_HI|=BB_HI[i]}
+  for(let i=0;i<NC;i++){
+    let lo=0,hi=0;for(const j of ADJ6[i]){lo|=BB_LO[j];hi|=BB_HI[j]}ADJ6_LO[i]=lo;ADJ6_HI[i]=hi;
+    lo=0;hi=0;for(const j of ADJ12[i]){lo|=BB_LO[j];hi|=BB_HI[j]}ADJ12_LO[i]=lo;ADJ12_HI[i]=hi;
+  }
+})();
+
+function popcount32(x){x=x-((x>>>1)&0x55555555);x=(x&0x33333333)+((x>>>2)&0x33333333);x=(x+(x>>>4))&0x0f0f0f0f;return Math.imul(x,0x01010101)>>>24}
+function popcount61(lo,hi){return popcount32(lo)+popcount32(hi)}
+function ctz32(x){if(!x)return 32;let n=0;if(!(x&0xffff)){n+=16;x>>>=16}if(!(x&0xff)){n+=8;x>>>=8}if(!(x&0xf)){n+=4;x>>>=4}if(!(x&3)){n+=2;x>>>=2}return n+(!(x&1)?1:0)}
+function centSum61(lo,hi){let s=0,b=lo;while(b){const i=ctz32(b);s+=CENTER_W[i];b&=b-1}b=hi;while(b){const i=ctz32(b);s+=CENTER_W[i+31];b&=b-1}return s}
+
+// ╔═══════════════════════════════════════════════════════════════════╗
+// ║  SECTION 5 — EVALUATION FUNCTIONS                                ║
+// ║                                                                   ║
+// ║  evalDeep:   piece_count ONLY → ultra-fast → deeper search        ║
+// ║  evalMaster: 15 heuristic components → slower → shallower search  ║
+// ╚═══════════════════════════════════════════════════════════════════╝
+
+/**
+ * Deep AI — фишки + центральность + мобильность (фиксированные веса, без phase).
+ * Стабильная оценка → меньше промахов aspiration window → быстрее.
+ */
+function evalDeep(a,forPl){
+  const op=3-forPl;
+  let mc=0,oc=0,ec=0,myCent=0,opCent=0;
+  for(let i=0;i<NC;i++){
+    const v=a[i];
+    if(v===forPl){mc++;myCent+=CENTER_W[i]}
+    else if(v===op){oc++;opCent+=CENTER_W[i]}
+    else if(v===0)ec++;
+  }
+  if(oc===0)return WIN_ELIM+mc;
+  if(mc===0)return-(WIN_ELIM+oc);
+  if(ec===0){const d=mc-oc;return d>0?WIN_BOARD+d:d<0?-(WIN_BOARD+(-d)):0}
+  const mob=countUniqueMoves(a,forPl)-countUniqueMoves(a,op);
+  return(mc-oc)*100+(myCent-opCent)*3+mob*2;
+}
+
+/**
+ * Master AI — сложная позиционная оценка:
+ * PST, мобильность, связность, угрозы, фазовая интерполяция.
+ */
+function evalMaster(a,forPl){
+  const op=3-forPl;
+  let mc=0,oc=0,ec=0,myPST=0,opPST=0,myF=0,opF=0,myC=0,opC=0,myCP=0,opCP=0,myHT=0,opHT=0;
+  for(let i=0;i<NC;i++){
+    const v=a[i];if(v===-1)continue;
+    if(v===0){
+      ec++;let mn=0,on=0,vn=0;
+      for(const nb of ADJ6[i]){if(a[nb]===forPl)mn++;else if(a[nb]===op)on++;if(a[nb]!==-1)vn++}
+      if(mn>0)myCP+=on;if(on>0)opCP+=mn;
+      if(vn>0){if(on===0&&mn===vn)myHT+=mn;if(mn===0&&on===vn)opHT+=on}
+      continue;
+    }
+    const isMe=v===forPl;
+    if(isMe){mc++;myPST+=PST[i]}else{oc++;opPST+=PST[i]}
+    let fr=0,he=false;
+    for(const nb of ADJ6[i]){if(a[nb]===v)fr++;else if(a[nb]===0)he=true}
+    if(isMe){myC+=fr;if(he)myF++}else{opC+=fr;if(he)opF++}
+  }
+  if(oc===0)return WIN_ELIM+mc;
+  if(mc===0)return-(WIN_ELIM+oc);
+  if(ec===0){const d=mc-oc;return d>0?WIN_BOARD+d:d<0?-(WIN_BOARD+(-d)):0}
+  const mm=countUniqueMoves(a,forPl),om=countUniqueMoves(a,op);
+  const ph=ec/(mc+oc+ec);
+  const mid=(mc-oc)*200+(myPST-opPST)*1+(mm-om)*14+(myC-opC)*5+(opF-myF)*7+(myCP-opCP)*10+(opHT-myHT)*40;
+  const end=(mc-oc)*600+(myPST-opPST)*3+(mm-om)*6+(opHT-myHT)*80;
+  return Math.round(ph*mid+(1-ph)*end);
+}
+
+/**
+ * Ultra AI — bitboard-based eval:
+ * popcount O(1), centrality итерация по фишкам, mobility через OR-expand.
+ * Намного быстрее evalDeep/evalMaster на листьях дерева.
+ */
+function evalFast(p1lo,p1hi,p2lo,p2hi,emlo,emhi,forPl){
+  const mylo=forPl===1?p1lo:p2lo,myhi=forPl===1?p1hi:p2hi;
+  const oplo=forPl===1?p2lo:p1lo,ophi=forPl===1?p2hi:p1hi;
+  const mc=popcount61(mylo,myhi),oc=popcount61(oplo,ophi),ec=popcount61(emlo,emhi);
+  if(oc===0)return WIN_ELIM+mc;
+  if(mc===0)return-(WIN_ELIM+oc);
+  if(ec===0){const d=mc-oc;return d>0?WIN_BOARD+d:d<0?-(WIN_BOARD+(-d)):0}
+  const cent=(centSum61(mylo,myhi)-centSum61(oplo,ophi))*3;
+  let mclo=0,mchi=0,oclo=0,ochi=0,b=mylo;
+  while(b){const i=ctz32(b);mclo|=ADJ6_LO[i];mchi|=ADJ6_HI[i];b&=b-1}
+  b=myhi;while(b){const i=ctz32(b);mclo|=ADJ6_LO[i+31];mchi|=ADJ6_HI[i+31];b&=b-1}
+  b=oplo;while(b){const i=ctz32(b);oclo|=ADJ6_LO[i];ochi|=ADJ6_HI[i];b&=b-1}
+  b=ophi;while(b){const i=ctz32(b);oclo|=ADJ6_LO[i+31];ochi|=ADJ6_HI[i+31];b&=b-1}
+  const mob=(popcount61(mclo&emlo,mchi&emhi)-popcount61(oclo&emlo,ochi&emhi))*2;
+  return(mc-oc)*100+cent+mob;
+}
+
+// ╔═══════════════════════════════════════════════════════════════════╗
+// ║  SECTION 6 — UNIFIED SEARCH ENGINE                              ║
+// ║  Make/Unmake · Piece Lists · Integer Moves · Insertion Sort     ║
+// ╚═══════════════════════════════════════════════════════════════════╝
+
+/**
+ * Фабрика движка.
+ * Ключевые оптимизации по сравнению с предыдущей версией:
+ *  1. Make/Unmake вместо new Int8Array на каждый узел (×5 скорость)
+ *  2. Piece Lists — O(1) добавление/удаление фишек (×1.5 gen)
+ *  3. Integer-encoded moves — ноль аллокаций объектов (×2)
+ *  4. Pre-allocated move buffers per ply (ноль GC)
+ *  5. Insertion sort с числовыми ключами (быстрее для n≈20)
+ */
+function createEngine(cfg){
+  const EXACT=0,LOWER=1,UPPER=2;
+  let _t0,_tl,_nc,_to;
+
+  // ── Shared mutable board ──────────────────────────────────────────
+  const _bd=new Int8Array(NC);
+
+  // ── Piece lists с O(1) add/remove (swap-with-last trick) ─────────
+  const _pl1=new Uint8Array(NC),_pl2=new Uint8Array(NC);
+  const _pls=[null,_pl1,_pl2];
+  const _pln=new Uint8Array(3);           // counts
+  const _plp=[null,new Int8Array(NC),new Int8Array(NC)]; // position in list
+
+  function _addPc(pl,c){const p=_pln[pl]++;_pls[pl][p]=c;_plp[pl][c]=p}
+  function _rmPc(pl,c){
+    const p=_plp[pl][c],last=_pls[pl][--_pln[pl]];
+    _pls[pl][p]=last;_plp[pl][last]=p;_plp[pl][c]=-1;
+  }
+
+  // ── Undo stack per ply ────────────────────────────────────────────
+  const _udN=new Uint8Array(60);
+  const _udC=Array.from({length:60},()=>new Uint8Array(6)); // captured cells
+
+  // ── Move buffers per ply: encode = from|(to<<6)|(isClone<<12)|(caps<<13) ──
+  const _mvBuf=Array.from({length:60},()=>new Int32Array(200));
+  const _mvScr=Array.from({length:60},()=>new Int32Array(200));
+  const _cdBuf=Array.from({length:60},()=>new Uint8Array(NC)); // clone-dest flags
+
+  // ── Killers (integer-encoded, -1 = empty) and history heuristic ──
+  const _kill=Array.from({length:50},()=>new Int32Array(2).fill(-1));
+  const _hist=new Int32Array(NC*NC);
+
+  function _init(tms){
+    _t0=Date.now();_tl=tms*cfg.timeRatio;_nc=0;_to=false;
+    _hist.fill(0);for(let i=0;i<50;i++){_kill[i][0]=-1;_kill[i][1]=-1}
+  }
+
+  function _initBd(arr){
+    _bd.set(arr);_pln[1]=0;_pln[2]=0;
+    _plp[1].fill(-1);_plp[2].fill(-1);
+    for(let i=0;i<NC;i++){if(arr[i]===1)_addPc(1,i);else if(arr[i]===2)_addPc(2,i)}
+  }
+
+  // ── Make / Unmake ─────────────────────────────────────────────────
+  function _make(mv,ply){
+    const from=mv&63,to=(mv>>6)&63,isClone=(mv>>12)&1;
+    const pl=_bd[from],op=3-pl;
+    _bd[to]=pl;
+    if(isClone){_addPc(pl,to)}
+    else{_rmPc(pl,from);_addPc(pl,to);_bd[from]=0}
+    const caps=_udC[ply];let nc=0;
+    for(const nb of ADJ6[to])if(_bd[nb]===op){caps[nc++]=nb;_bd[nb]=pl;_rmPc(op,nb);_addPc(pl,nb)}
+    _udN[ply]=nc;
+  }
+
+  function _unmake(mv,ply){
+    const from=mv&63,to=(mv>>6)&63,isClone=(mv>>12)&1;
+    const pl=_bd[to],op=3-pl;
+    const nc=_udN[ply],caps=_udC[ply];
+    for(let i=nc-1;i>=0;i--){const nb=caps[i];_bd[nb]=op;_rmPc(pl,nb);_addPc(op,nb)}
+    _bd[to]=0;_rmPc(pl,to);
+    if(!isClone){_bd[from]=pl;_addPc(pl,from)}
+  }
+
+  // ── Move generation into pre-allocated buffer ─────────────────────
+  function _genMoves(pl,ply){
+    const op=3-pl,buf=_mvBuf[ply],cd=_cdBuf[ply];
+    let n=0;
+    for(let to=0;to<NC;to++){
+      if(_bd[to]!==0){cd[to]=0;continue}
+      let from=-1,caps=0;
+      for(const nb of ADJ6[to]){if(_bd[nb]===pl&&from===-1)from=nb;if(_bd[nb]===op)caps++}
+      if(from!==-1){buf[n++]=from|(to<<6)|(1<<12)|(caps<<13);cd[to]=1}else cd[to]=0;
+    }
+    const pcs=_pls[pl],pcn=_pln[pl];
+    for(let pi=0;pi<pcn;pi++){
+      const from=pcs[pi];
+      for(const to of ADJ12[from]){
+        if(_bd[to]!==0||cd[to])continue;
+        let caps=0;for(const nb of ADJ6[to])if(_bd[nb]===op)caps++;
+        buf[n++]=from|(to<<6)|(caps<<13);
+      }
+    }
+    return n;
+  }
+
+  // ── Move scoring + insertion sort (fast for n≈20) ─────────────────
+  function _sortMoves(n,ply,hmf,hmt){
+    const buf=_mvBuf[ply],scr=_mvScr[ply];
+    const k0=_kill[ply][0],k1=_kill[ply][1];
+    for(let i=0;i<n;i++){
+      const mv=buf[i],from=mv&63,to=(mv>>6)&63,isClone=(mv>>12)&1,caps=(mv>>13)&15;
+      let s;
+      if(hmf!==-1&&from===hmf&&to===hmt)s=1000000;
+      else if(caps>0)s=500000+caps*50000;
+      else if(k0!==-1&&from===(k0&63)&&to===((k0>>6)&63))s=400000;
+      else if(k1!==-1&&from===(k1&63)&&to===((k1>>6)&63))s=390000;
+      else{
+        s=isClone?10000:5000;
+        s+=(cfg.usePSTSort?PST[to]:CENTER_W[to])*200;
+        s+=_hist[from*NC+to]||0;
+      }
+      scr[i]=s;
+    }
+    for(let i=1;i<n;i++){
+      const sv=scr[i],mv=buf[i];let j=i-1;
+      while(j>=0&&scr[j]<sv){scr[j+1]=scr[j];buf[j+1]=buf[j];j--}
+      scr[j+1]=sv;buf[j+1]=mv;
+    }
+  }
+
+  function _hasMoves(pl){
+    for(let pi=0;pi<_pln[pl];pi++){
+      const from=_pls[pl][pi];
+      for(const nb of ADJ6[from])if(_bd[nb]===0)return true;
+      for(const to of ADJ12[from])if(_bd[to]===0)return true;
+    }return false;
+  }
+
+  function _countEmpty(){let n=0;for(let i=0;i<NC;i++)if(_bd[i]===0)n++;return n}
+
+  // ── Alpha-Beta (make/unmake, no board copies) ─────────────────────
+  function ab(depth,alpha,beta,isMax,forPl,tt,ply,nullOk){
+    _nc++;
+    if((_nc&4095)===0&&Date.now()-_t0>_tl)_to=true;
+    if(_to)return 0;
+
+    const origA=alpha,cur=isMax?forPl:3-forPl,opp=3-cur;
+    const hash=arrHash(_bd,isMax),te=tt.get(hash);
+    let hmf=-1,hmt=-1;
+    if(te){
+      if(te.from!==void 0){hmf=te.from;hmt=te.to}
+      if(te.depth>=depth){
+        if(te.flag===EXACT)return te.score;
+        if(te.flag===LOWER&&te.score>alpha)alpha=te.score;
+        if(te.flag===UPPER&&te.score<beta)beta=te.score;
+        if(alpha>=beta)return te.score;
+      }
+    }
+
+    if(depth<=0)return cfg.evalFn(_bd,forPl);
+
+    /* Null-move pruning */
+    if(nullOk&&isMax&&depth>=cfg.nullMoveMinDepth){
+      const ec=_countEmpty();
+      if(_pln[forPl]>=cfg.nullMoveMinPcs&&ec>=cfg.nullMoveMinEmpty){
+        const R=cfg.nullMoveR(ec);
+        const nr=ab(depth-1-R,beta-1,beta,false,forPl,tt,ply+1,false);
+        if(!_to&&nr>=beta)return beta;
+      }
+    }
+
+    const n=_genMoves(cur,ply);
+    if(n===0){
+      if(_hasMoves(opp))return ab(depth-1,alpha,beta,!isMax,forPl,tt,ply+1,false);
+      const d=_pln[forPl]-_pln[3-forPl];
+      return d>0?WIN_BOARD+d:d<0?-(WIN_BOARD+(-d)):0;
+    }
+
+    _sortMoves(n,ply,hmf,hmt);
+
+    let best=isMax?-Infinity:Infinity,bf=-1,bt=-1,bc=0,_fe;
+    const mvBuf=_mvBuf[ply]; // stable ref — deeper plies use their own buffers
+
+    for(let i=0;i<n;i++){
+      const mv=mvBuf[i];
+      const from=mv&63,to=(mv>>6)&63,isClone=(mv>>12)&1,caps=(mv>>13)&15;
+
+      /* Futility pruning */
+      if(cfg.useFutility&&depth<=2&&isMax&&i>=1&&caps===0){
+        const margin=depth===1?cfg.futMargin1:cfg.futMargin2;
+        if(_fe===void 0)_fe=cfg.evalFn(_bd,forPl);
+        if(_fe+margin<=alpha)continue;
+      }
+
+      const isTT=hmf!==-1&&from===hmf&&to===hmt;
+      const k0=_kill[ply][0],k1=_kill[ply][1];
+      const isK=(k0!==-1&&from===(k0&63)&&to===((k0>>6)&63))||(k1!==-1&&from===(k1&63)&&to===((k1>>6)&63));
+
+      _make(mv,ply);
+
+      /* Late Move Reduction */
+      const doLMR=i>=cfg.lmrMinMove&&caps===0&&!isTT&&!isK&&depth>=cfg.lmrMinDepth&&ply>=1;
+      const rd=doLMR?Math.max(1,depth-1-cfg.lmrFactor(depth,i,isClone)):depth-1;
+
+      let res;
+      if(i===0){
+        res=ab(depth-1,alpha,beta,!isMax,forPl,tt,ply+1,true);
+      }else if(isMax){
+        res=ab(rd,alpha,alpha+1,false,forPl,tt,ply+1,true);
+        if(!_to&&res>alpha&&(rd<depth-1||res<beta))
+          res=ab(depth-1,alpha,beta,false,forPl,tt,ply+1,true);
+      }else{
+        res=ab(rd,beta-1,beta,true,forPl,tt,ply+1,true);
+        if(!_to&&res<beta&&(rd<depth-1||res>alpha))
+          res=ab(depth-1,alpha,beta,true,forPl,tt,ply+1,true);
+      }
+
+      _unmake(mv,ply);
+      if(_to)break;
+
+      if(isMax?res>best:res<best){best=res;bf=from;bt=to;bc=isClone}
+      if(isMax){if(best>alpha)alpha=best}else{if(best<beta)beta=best}
+
+      if(alpha>=beta){
+        if(caps===0&&bf!==-1){
+          const ek=bf|(bt<<6);
+          const k0v=_kill[ply][0];
+          if(k0v===-1||(k0v&63)!==bf||((k0v>>6)&63)!==bt){_kill[ply][1]=_kill[ply][0];_kill[ply][0]=ek}
+          _hist[bf*NC+bt]+=depth*depth;
+        }
+        break;
+      }
+    }
+
+    if(!_to&&bf!==-1&&tt.size<1200000){
+      const fl=best<=origA?UPPER:best>=beta?LOWER:EXACT;
+      tt.set(hash,{depth,score:best,flag:fl,from:bf,to:bt,isClone:bc});
+    }
+    return best;
+  }
+
+  function getPV(arr,tt,forPl){
+    let cur=new Int8Array(arr);const pv=[];let isMax=true;
+    for(let i=0;i<8;i++){
+      const h=arrHash(cur,isMax),te=tt.get(h);
+      if(!te||te.from===void 0)break;
+      const side=isMax?forPl:3-forPl;
+      if(cur[te.from]!==side)break;
+      pv.push(`(${QC[te.from]},${RC[te.from]})→(${QC[te.to]},${RC[te.to]})`);
+      cur=arrApply(cur,te.from,te.to,te.isClone);
+      isMax=!isMax;
+    }
+    return pv.length>0?pv.join('  '):'—';
+  }
+
+  function search(arr,forPl){
+    let ecnt=0;for(let i=0;i<NC;i++)if(arr[i]===0)ecnt++;
+    const timeMs=cfg.timeLimitMs(ecnt);
+    _init(timeMs);
+    _initBd(arr);
+    const tt=new Map();
+    let bf=-1,bt=-1,bc=0,bs=null,reachedD=0;
+
+    for(let d=1;d<=cfg.maxDepth;d++){
+      _to=false;
+      let al=-Infinity,be=Infinity;
+      if(d>=cfg.aspirationStart&&bs!==null){al=bs-cfg.aspirationW;be=bs+cfg.aspirationW}
+
+      let score=ab(d,al,be,true,forPl,tt,0,true);
+      if(_to)break;
+
+      if(al>-Infinity&&(score<=al||score>=be)){
+        _to=false;score=ab(d,-Infinity,Infinity,true,forPl,tt,0,true);if(_to)break;
+      }
+      // Берём лучший ход из TT (корневая позиция не менялась — все make/unmake парны)
+      const rootTe=tt.get(arrHash(_bd,true));
+      if(rootTe&&rootTe.from!==void 0){bf=rootTe.from;bt=rootTe.to;bc=rootTe.isClone;bs=score;reachedD=d}
+      if(bs!==null&&Math.abs(bs)>WIN_ELIM*0.9)break;
+    }
+
+    return bf!==-1?{
+      from:bf,to:bt,isClone:bc,score:bs,
+      nodes:_nc,depth:reachedD,elapsed:Date.now()-_t0,
+      pv:getPV(arr,tt,forPl),limitMs:timeMs,targetD:cfg.maxDepth
+    }:null;
+  }
+
+  function getMove(board,pl){
+    const arr=toArr(board);
+    const mvs=arrMoves(arr,pl);
+    if(mvs.length===0)return null;
+    if(mvs.length===1){
+      const m=mvs[0];
+      return{mv:{fq:QC[m.from],fr:RC[m.from],tq:QC[m.to],tr:RC[m.to],type:m.isClone?'clone':'jump'},
+        score:null,nodes:1,depth:0,elapsed:0,
+        extraAI:{limitMs:0,targetD:0,pv:'Единственный ход',label:cfg.label}};
+    }
+    const r=search(arr,pl);
+    if(r)return{
+      mv:{fq:QC[r.from],fr:RC[r.from],tq:QC[r.to],tr:RC[r.to],type:r.isClone?'clone':'jump'},
+      score:r.score,nodes:r.nodes,depth:r.depth,elapsed:r.elapsed,
+      extraAI:{limitMs:r.limitMs,targetD:r.targetD,pv:r.pv,label:cfg.label}};
+    const m=mvs[0];
+    return{mv:{fq:QC[m.from],fr:RC[m.from],tq:QC[m.to],tr:RC[m.to],type:m.isClone?'clone':'jump'},
+      score:null,nodes:0,depth:0,elapsed:0,extraAI:null};
+  }
+
+  return{getMove};
+}
+
+// ╔═══════════════════════════════════════════════════════════════════╗
+// ║  SECTION 6b — ULTRA ENGINE                                      ║
+// ║  Bitboards + Incremental Zobrist + evalFast                     ║
+// ║  Разница vs createEngine:                                        ║
+// ║   · _initBdBB / _makeBB / _unmakeBB — ведут bitboard state      ║
+// ║   · _posHash обновляется на make/unmake — O(7) вместо O(61)     ║
+// ║   · evalFast вместо evalDeep/Master — popcount O(1)             ║
+// ╚═══════════════════════════════════════════════════════════════════╝
+function createUltraEngine(cfg){
+  const EXACT=0,LOWER=1,UPPER=2;
+  let _t0,_tl,_nc,_to;
+
+  const _bd=new Int8Array(NC);
+  const _pl1=new Uint8Array(NC),_pl2=new Uint8Array(NC);
+  const _pls=[null,_pl1,_pl2],_pln=new Uint8Array(3);
+  const _plp=[null,new Int8Array(NC),new Int8Array(NC)];
+  function _addPc(pl,c){const p=_pln[pl]++;_pls[pl][p]=c;_plp[pl][c]=p}
+  function _rmPc(pl,c){const p=_plp[pl][c],last=_pls[pl][--_pln[pl]];_pls[pl][p]=last;_plp[pl][last]=p;_plp[pl][c]=-1}
+
+  // Bitboard state
+  let _p1lo=0,_p1hi=0,_p2lo=0,_p2hi=0,_emlo=0,_emhi=0;
+  // Incremental Zobrist (без стороны хода)
+  let _posHash=0;
+
+  const _udN=new Uint8Array(60);
+  const _udC=Array.from({length:60},()=>new Uint8Array(6));
+  const _mvBuf=Array.from({length:60},()=>new Int32Array(200));
+  const _mvScr=Array.from({length:60},()=>new Int32Array(200));
+  const _cdBuf=Array.from({length:60},()=>new Uint8Array(NC));
+  const _kill=Array.from({length:50},()=>new Int32Array(2).fill(-1));
+  const _hist=new Int32Array(NC*NC);
+
+  function _init(tms){
+    _t0=Date.now();_tl=tms*cfg.timeRatio;_nc=0;_to=false;
+    _hist.fill(0);for(let i=0;i<50;i++){_kill[i][0]=-1;_kill[i][1]=-1}
+  }
+
+  function _initBdBB(arr){
+    _bd.set(arr);_pln[1]=0;_pln[2]=0;_plp[1].fill(-1);_plp[2].fill(-1);
+    _p1lo=0;_p1hi=0;_p2lo=0;_p2hi=0;_emlo=0;_emhi=0;_posHash=0;
+    for(let i=0;i<NC;i++){
+      const v=arr[i];
+      _posHash^=ZOB[i*4+(v+1)];
+      if(v===1){_addPc(1,i);_p1lo|=BB_LO[i];_p1hi|=BB_HI[i]}
+      else if(v===2){_addPc(2,i);_p2lo|=BB_LO[i];_p2hi|=BB_HI[i]}
+      else if(v===0){_emlo|=BB_LO[i];_emhi|=BB_HI[i]}
+    }
+  }
+
+  function _makeBB(mv,ply){
+    const from=mv&63,to=(mv>>6)&63,isClone=(mv>>12)&1;
+    const pl=_bd[from],op=3-pl;
+    // 'to' was empty → becomes pl
+    _posHash^=ZOB[to*4+1]^ZOB[to*4+(pl+1)];
+    _bd[to]=pl;_emlo&=~BB_LO[to];_emhi&=~BB_HI[to];
+    if(pl===1){_p1lo|=BB_LO[to];_p1hi|=BB_HI[to]}else{_p2lo|=BB_LO[to];_p2hi|=BB_HI[to]}
+    if(isClone){_addPc(pl,to)}
+    else{
+      _posHash^=ZOB[from*4+(pl+1)]^ZOB[from*4+1];
+      _bd[from]=0;_emlo|=BB_LO[from];_emhi|=BB_HI[from];
+      if(pl===1){_p1lo&=~BB_LO[from];_p1hi&=~BB_HI[from]}else{_p2lo&=~BB_LO[from];_p2hi&=~BB_HI[from]}
+      _rmPc(pl,from);_addPc(pl,to);
+    }
+    const caps=_udC[ply];let nc=0;
+    for(const nb of ADJ6[to])if(_bd[nb]===op){
+      caps[nc++]=nb;
+      _posHash^=ZOB[nb*4+(op+1)]^ZOB[nb*4+(pl+1)];
+      _bd[nb]=pl;_rmPc(op,nb);_addPc(pl,nb);
+      if(pl===1){_p1lo|=BB_LO[nb];_p1hi|=BB_HI[nb];_p2lo&=~BB_LO[nb];_p2hi&=~BB_HI[nb]}
+      else{_p2lo|=BB_LO[nb];_p2hi|=BB_HI[nb];_p1lo&=~BB_LO[nb];_p1hi&=~BB_HI[nb]}
+    }
+    _udN[ply]=nc;
+  }
+
+  function _unmakeBB(mv,ply){
+    const from=mv&63,to=(mv>>6)&63,isClone=(mv>>12)&1;
+    const pl=_bd[to],op=3-pl;
+    const nc=_udN[ply],caps=_udC[ply];
+    for(let i=nc-1;i>=0;i--){
+      const nb=caps[i];
+      _posHash^=ZOB[nb*4+(pl+1)]^ZOB[nb*4+(op+1)];
+      _bd[nb]=op;_rmPc(pl,nb);_addPc(op,nb);
+      if(pl===1){_p1lo&=~BB_LO[nb];_p1hi&=~BB_HI[nb];_p2lo|=BB_LO[nb];_p2hi|=BB_HI[nb]}
+      else{_p2lo&=~BB_LO[nb];_p2hi&=~BB_HI[nb];_p1lo|=BB_LO[nb];_p1hi|=BB_HI[nb]}
+    }
+    _posHash^=ZOB[to*4+(pl+1)]^ZOB[to*4+1];
+    _bd[to]=0;_rmPc(pl,to);_emlo|=BB_LO[to];_emhi|=BB_HI[to];
+    if(pl===1){_p1lo&=~BB_LO[to];_p1hi&=~BB_HI[to]}else{_p2lo&=~BB_LO[to];_p2hi&=~BB_HI[to]}
+    if(!isClone){
+      _posHash^=ZOB[from*4+1]^ZOB[from*4+(pl+1)];
+      _bd[from]=pl;_addPc(pl,from);_emlo&=~BB_LO[from];_emhi&=~BB_HI[from];
+      if(pl===1){_p1lo|=BB_LO[from];_p1hi|=BB_HI[from]}else{_p2lo|=BB_LO[from];_p2hi|=BB_HI[from]}
+    }
+  }
+
+  function _genMoves(pl,ply){
+    const op=3-pl,buf=_mvBuf[ply],cd=_cdBuf[ply];let n=0;
+    for(let to=0;to<NC;to++){
+      if(_bd[to]!==0){cd[to]=0;continue}
+      let from=-1,caps=0;
+      for(const nb of ADJ6[to]){if(_bd[nb]===pl&&from===-1)from=nb;if(_bd[nb]===op)caps++}
+      if(from!==-1){buf[n++]=from|(to<<6)|(1<<12)|(caps<<13);cd[to]=1}else cd[to]=0;
+    }
+    const pcs=_pls[pl],pcn=_pln[pl];
+    for(let pi=0;pi<pcn;pi++){
+      const from=pcs[pi];
+      for(const to of ADJ12[from]){
+        if(_bd[to]!==0||cd[to])continue;
+        let caps=0;for(const nb of ADJ6[to])if(_bd[nb]===op)caps++;
+        buf[n++]=from|(to<<6)|(caps<<13);
+      }
+    }
+    return n;
+  }
+
+  function _sortMoves(n,ply,hmf,hmt){
+    const buf=_mvBuf[ply],scr=_mvScr[ply],k0=_kill[ply][0],k1=_kill[ply][1];
+    for(let i=0;i<n;i++){
+      const mv=buf[i],from=mv&63,to=(mv>>6)&63,isClone=(mv>>12)&1,caps=(mv>>13)&15;
+      let s;
+      if(hmf!==-1&&from===hmf&&to===hmt)s=1000000;
+      else if(caps>0)s=500000+caps*50000;
+      else if(k0!==-1&&from===(k0&63)&&to===((k0>>6)&63))s=400000;
+      else if(k1!==-1&&from===(k1&63)&&to===((k1>>6)&63))s=390000;
+      else{s=isClone?10000:5000;s+=CENTER_W[to]*200;s+=_hist[from*NC+to]||0}
+      scr[i]=s;
+    }
+    for(let i=1;i<n;i++){const sv=scr[i],mv=buf[i];let j=i-1;while(j>=0&&scr[j]<sv){scr[j+1]=scr[j];buf[j+1]=buf[j];j--}scr[j+1]=sv;buf[j+1]=mv}
+  }
+
+  function _hasMoves(pl){
+    for(let pi=0;pi<_pln[pl];pi++){const from=_pls[pl][pi];for(const nb of ADJ6[from])if(_bd[nb]===0)return true;for(const to of ADJ12[from])if(_bd[to]===0)return true}return false;
+  }
+
+  function ab(depth,alpha,beta,isMax,forPl,tt,ply,nullOk){
+    _nc++;
+    if((_nc&4095)===0&&Date.now()-_t0>_tl)_to=true;
+    if(_to)return 0;
+    const origA=alpha,cur=isMax?forPl:3-forPl,opp=3-cur;
+    // Инкрементальный хэш — O(1) вместо O(61)
+    const hash=_posHash^(isMax?ZSIDE:0),te=tt.get(hash);
+    let hmf=-1,hmt=-1;
+    if(te){
+      if(te.from!==void 0){hmf=te.from;hmt=te.to}
+      if(te.depth>=depth){
+        if(te.flag===EXACT)return te.score;
+        if(te.flag===LOWER&&te.score>alpha)alpha=te.score;
+        if(te.flag===UPPER&&te.score<beta)beta=te.score;
+        if(alpha>=beta)return te.score;
+      }
+    }
+    if(depth<=0)return evalFast(_p1lo,_p1hi,_p2lo,_p2hi,_emlo,_emhi,forPl);
+    if(nullOk&&isMax&&depth>=cfg.nullMoveMinDepth){
+      const ec=popcount61(_emlo,_emhi);
+      if(_pln[forPl]>=cfg.nullMoveMinPcs&&ec>=cfg.nullMoveMinEmpty){
+        const R=cfg.nullMoveR(ec);
+        const nr=ab(depth-1-R,beta-1,beta,false,forPl,tt,ply+1,false);
+        if(!_to&&nr>=beta)return beta;
+      }
+    }
+    const n=_genMoves(cur,ply);
+    if(n===0){
+      if(_hasMoves(opp))return ab(depth-1,alpha,beta,!isMax,forPl,tt,ply+1,false);
+      const d=_pln[forPl]-_pln[3-forPl];return d>0?WIN_BOARD+d:d<0?-(WIN_BOARD+(-d)):0;
+    }
+    _sortMoves(n,ply,hmf,hmt);
+    let best=isMax?-Infinity:Infinity,bf=-1,bt=-1,bc=0,_fe;
+    const mvBuf=_mvBuf[ply];
+    for(let i=0;i<n;i++){
+      const mv=mvBuf[i],from=mv&63,to=(mv>>6)&63,isClone=(mv>>12)&1,caps=(mv>>13)&15;
+      if(cfg.useFutility&&depth<=2&&isMax&&i>=1&&caps===0){
+        const margin=depth===1?cfg.futMargin1:cfg.futMargin2;
+        if(_fe===void 0)_fe=evalFast(_p1lo,_p1hi,_p2lo,_p2hi,_emlo,_emhi,forPl);
+        if(_fe+margin<=alpha)continue;
+      }
+      const isTT=hmf!==-1&&from===hmf&&to===hmt;
+      const k0=_kill[ply][0],k1=_kill[ply][1];
+      const isK=(k0!==-1&&from===(k0&63)&&to===((k0>>6)&63))||(k1!==-1&&from===(k1&63)&&to===((k1>>6)&63));
+      _makeBB(mv,ply);
+      const doLMR=i>=cfg.lmrMinMove&&caps===0&&!isTT&&!isK&&depth>=cfg.lmrMinDepth&&ply>=1;
+      const rd=doLMR?Math.max(1,depth-1-cfg.lmrFactor(depth,i,isClone)):depth-1;
+      let res;
+      if(i===0){res=ab(depth-1,alpha,beta,!isMax,forPl,tt,ply+1,true)}
+      else if(isMax){
+        res=ab(rd,alpha,alpha+1,false,forPl,tt,ply+1,true);
+        if(!_to&&res>alpha&&(rd<depth-1||res<beta))res=ab(depth-1,alpha,beta,false,forPl,tt,ply+1,true);
+      }else{
+        res=ab(rd,beta-1,beta,true,forPl,tt,ply+1,true);
+        if(!_to&&res<beta&&(rd<depth-1||res>alpha))res=ab(depth-1,alpha,beta,true,forPl,tt,ply+1,true);
+      }
+      _unmakeBB(mv,ply);
+      if(_to)break;
+      if(isMax?res>best:res<best){best=res;bf=from;bt=to;bc=isClone}
+      if(isMax){if(best>alpha)alpha=best}else{if(best<beta)beta=best}
+      if(alpha>=beta){
+        if(caps===0&&bf!==-1){
+          const ek=bf|(bt<<6),k0v=_kill[ply][0];
+          if(k0v===-1||(k0v&63)!==bf||((k0v>>6)&63)!==bt){_kill[ply][1]=_kill[ply][0];_kill[ply][0]=ek}
+          _hist[bf*NC+bt]+=depth*depth;
+        }
+        break;
+      }
+    }
+    if(!_to&&bf!==-1&&tt.size<1200000){
+      const fl=best<=origA?UPPER:best>=beta?LOWER:EXACT;
+      tt.set(hash,{depth,score:best,flag:fl,from:bf,to:bt,isClone:bc});
+    }
+    return best;
+  }
+
+  function getPV(arr,tt,forPl){
+    let cur=new Int8Array(arr);const pv=[];let isMax=true;
+    for(let i=0;i<8;i++){
+      const h=arrHash(cur,isMax),te=tt.get(h);if(!te||te.from===void 0)break;
+      const side=isMax?forPl:3-forPl;if(cur[te.from]!==side)break;
+      pv.push(`(${QC[te.from]},${RC[te.from]})→(${QC[te.to]},${RC[te.to]})`);
+      cur=arrApply(cur,te.from,te.to,te.isClone);isMax=!isMax;
+    }
+    return pv.length>0?pv.join('  '):'—';
+  }
+
+  function search(arr,forPl){
+    let ecnt=0;for(let i=0;i<NC;i++)if(arr[i]===0)ecnt++;
+    const timeMs=cfg.timeLimitMs(ecnt);
+    _init(timeMs);_initBdBB(arr);
+    const tt=new Map();
+    let bf=-1,bt=-1,bc=0,bs=null,reachedD=0;
+    for(let d=1;d<=cfg.maxDepth;d++){
+      _to=false;
+      let al=-Infinity,be=Infinity;
+      if(d>=cfg.aspirationStart&&bs!==null){al=bs-cfg.aspirationW;be=bs+cfg.aspirationW}
+      let score=ab(d,al,be,true,forPl,tt,0,true);
+      if(_to)break;
+      if(al>-Infinity&&(score<=al||score>=be)){
+        _to=false;score=ab(d,-Infinity,Infinity,true,forPl,tt,0,true);if(_to)break;
+      }
+      const rootTe=tt.get(_posHash^ZSIDE);
+      if(rootTe&&rootTe.from!==void 0){bf=rootTe.from;bt=rootTe.to;bc=rootTe.isClone;bs=score;reachedD=d}
+      if(bs!==null&&Math.abs(bs)>WIN_ELIM*0.9)break;
+    }
+    return bf!==-1?{from:bf,to:bt,isClone:bc,score:bs,nodes:_nc,depth:reachedD,elapsed:Date.now()-_t0,pv:getPV(arr,tt,forPl),limitMs:timeMs,targetD:cfg.maxDepth}:null;
+  }
+
+  function getMove(board,pl){
+    const arr=toArr(board);
+    const mvs=arrMoves(arr,pl);
+    if(mvs.length===0)return null;
+    if(mvs.length===1){const m=mvs[0];return{mv:{fq:QC[m.from],fr:RC[m.from],tq:QC[m.to],tr:RC[m.to],type:m.isClone?'clone':'jump'},score:null,nodes:1,depth:0,elapsed:0,extraAI:{limitMs:0,targetD:0,pv:'Единственный ход',label:cfg.label}}}
+    const r=search(arr,pl);
+    if(r)return{mv:{fq:QC[r.from],fr:RC[r.from],tq:QC[r.to],tr:RC[r.to],type:r.isClone?'clone':'jump'},score:r.score,nodes:r.nodes,depth:r.depth,elapsed:r.elapsed,extraAI:{limitMs:r.limitMs,targetD:r.targetD,pv:r.pv,label:cfg.label}};
+    const m=mvs[0];return{mv:{fq:QC[m.from],fr:RC[m.from],tq:QC[m.to],tr:RC[m.to],type:m.isClone?'clone':'jump'},score:null,nodes:0,depth:0,elapsed:0,extraAI:null};
+  }
+  return{getMove};
+}
+
+// ╔═══════════════════════════════════════════════════════════════════╗
+// ║  SECTION 7 — ENGINE INSTANCES                                    ║
+// ╚═══════════════════════════════════════════════════════════════════╝
+
+const deepEngine=createEngine({
+  evalFn:    evalDeep,
+  maxDepth:  32,
+  timeLimitMs: ec=> ec<=10?8000 : ec<=20?6500 : 5500,
+  timeRatio: 0.90,
+  aspirationStart: 4,
+  aspirationW: 150,
+  nullMoveMinDepth: 3,
+  nullMoveR: ec=> ec>30?3:2,
+  nullMoveMinPcs: 3,
+  nullMoveMinEmpty: 16,
+  useFutility: true,
+  futMargin1: 150,
+  futMargin2: 300,
+  lmrMinDepth: 3,
+  lmrMinMove: 6,
+  lmrFactor:(d,i,cl)=>Math.floor(0.4+Math.log(d)*Math.log(i+1)*(cl?0.25:0.40)),
+  usePSTSort: false,
+  label: 'Deep'
+});
+
+const masterEngine=createEngine({
+  evalFn:    evalMaster,
+  maxDepth:  28,
+  timeLimitMs: ec=> ec<=14?5000 : ec<=24?4000 : 3500,
+  timeRatio: 0.88,
+  aspirationStart: 4,
+  aspirationW: 250,
+  nullMoveMinDepth: 3,
+  nullMoveR: ec=> ec>20?3:2,
+  nullMoveMinPcs: 3,
+  nullMoveMinEmpty: 18,
+  useFutility: true,
+  futMargin1: 300,
+  futMargin2: 600,
+  lmrMinDepth: 3,
+  lmrMinMove: 4,
+  lmrFactor:(d,i,cl)=>Math.floor(0.5+Math.log(d)*Math.log(i+1)*(cl?0.35:0.55)),
+  usePSTSort: true,
+  label: 'Master'
+});
+
+const ultraEngine=createUltraEngine({
+  maxDepth:  36,
+  timeLimitMs: ec=> ec<=10?12000 : ec<=20?9000 : 7000,
+  timeRatio: 0.92,
+  aspirationStart: 4,
+  aspirationW: 120,
+  nullMoveMinDepth: 3,
+  nullMoveR: ec=> ec>30?3:2,
+  nullMoveMinPcs: 3,
+  nullMoveMinEmpty: 16,
+  useFutility: true,
+  futMargin1: 120,
+  futMargin2: 250,
+  lmrMinDepth: 3,
+  lmrMinMove: 6,
+  lmrFactor:(d,i,cl)=>Math.floor(0.4+Math.log(d)*Math.log(i+1)*(cl?0.25:0.38)),
+  label: 'Ultra'
+});
+
+// ╔═══════════════════════════════════════════════════════════════════╗
+// ║  SECTION 8 — CANVAS RENDERER                                    ║
+// ╚═══════════════════════════════════════════════════════════════════╝
+const HEX_GAP=0.065;
+function h2p(q,r,cx,cy,sz){return{x:cx+sz*SQRT3*(q+r/2),y:cy+sz*1.5*r}}
+function p2h(x,y,cx,cy,sz){
+  const dx=x-cx,dy=y-cy;
+  const fq=(SQRT3/3*dx-dy/3)/sz,fr=dy*2/3/sz,fs=-fq-fr;
+  let rq=Math.round(fq),rr=Math.round(fr),rs=Math.round(fs);
+  const dq=Math.abs(rq-fq),dr=Math.abs(rr-fr),ds=Math.abs(rs-fs);
+  dq>dr&&dq>ds?rq=-rr-rs:dr>ds&&(rr=-rq-rs);return{q:rq,r:rr};
+}
+function hexVerts(x,y,r){const v=[];for(let i=0;i<6;i++){const a=Math.PI/6+Math.PI/3*i;v.push([x+r*Math.cos(a),y+r*Math.sin(a)])}return v}
+function hexPath(ctx,v){ctx.beginPath();ctx.moveTo(v[0][0],v[0][1]);for(let i=1;i<6;i++)ctx.lineTo(v[i][0],v[i][1]);ctx.closePath()}
+
+let _rSz=30,_rCx=200,_rCy=200;
+
+function drawBoard(){
+  const cv=document.getElementById('gc');
+  const wrap=document.getElementById('board-side');
+  const dpr=window.devicePixelRatio||1;
+  const avW=wrap.clientWidth-20,avH=wrap.clientHeight-60;
+  const sz=Math.max(Math.min(Math.floor(avW/(9*SQRT3+1)),Math.floor(avH/15)),10);
+  const cW=Math.round((9*SQRT3+1)*sz+2),cH=Math.round(15*sz+2);
+  const cx=cW/2,cy=cH/2;
+  _rSz=sz;_rCx=cx;_rCy=cy;
+  cv.width=cW*dpr;cv.height=cH*dpr;cv.style.width=cW+'px';cv.style.height=cH+'px';
+  const ctx=cv.getContext('2d');
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const bg=ctx.createRadialGradient(cx,cy*.9,0,cx,cy,cW*.75);
+  bg.addColorStop(0,'#0d3a80');bg.addColorStop(.4,'#082a60');bg.addColorStop(.7,'#051e48');bg.addColorStop(1,'#020c28');
+  ctx.fillStyle=bg;ctx.fillRect(0,0,cW,cH);
+  if(!G.board)return;
+  const tR=sz*(1-HEX_GAP),board=G.board;
+  for(const key in board){
+    const v=board[key];if(v===-1)continue;
+    const{q,r}=pk(key),{x,y}=h2p(q,r,cx,cy,sz);
+    const isLast=G.lastMv&&G.lastMv.tq===q&&G.lastMv.tr===r;
+    const isFrom=G.lastMv&&G.lastMv.fq===q&&G.lastMv.fr===r;
+    const isSel=G.selCell&&G.selCell.q===q&&G.selCell.r===r;
+    const isValid=G.validMvs.some(m=>m.tq===q&&m.tr===r);
+    const isHov=G.hov&&G.hov.q===q&&G.hov.r===r;
+    const verts=hexVerts(x,y,tR);
+    hexPath(ctx,verts);
+    ctx.fillStyle=isSel?'#122a78':isValid?'#163d25':isLast?'#102260':isFrom?'#1a1a08':'#0c1852';
+    ctx.fill();
+    const [ss,lw]=isSel?['rgba(100,160,255,.80)',2]:isValid?['rgba(40,210,90,.70)',1.5]:isLast?['rgba(80,130,255,.40)',1.2]:isHov&&G.humanTurn()?['rgba(140,180,255,.35)',1]:[null,0];
+    if(ss){ctx.strokeStyle=ss;ctx.lineWidth=lw;ctx.stroke()}
+    if(v===1||v===2){
+      const pr=tR*.62,isG=v===1;
+      ctx.save();ctx.beginPath();ctx.arc(x,y,pr,0,Math.PI*2);ctx.clip();
+      const base=ctx.createRadialGradient(x-pr*.08,y-pr*.12,pr*.03,x+pr*.05,y+pr*.06,pr*1.05);
+      if(isG){base.addColorStop(0,'#28e070');base.addColorStop(.35,'#12b845');base.addColorStop(.70,'#0c7a30');base.addColorStop(1,'#0a4020')}
+      else{base.addColorStop(0,'#f04058');base.addColorStop(.35,'#c02040');base.addColorStop(.70,'#882028');base.addColorStop(1,'#501520')}
+      ctx.fillStyle=base;ctx.fillRect(x-pr,y-pr,pr*2,pr*2);
+      const hl=ctx.createRadialGradient(x-pr*.15,y-pr*.22,0,x-pr*.15,y-pr*.22,pr*.36);
+      hl.addColorStop(0,'rgba(225,240,255,.68)');hl.addColorStop(.5,'rgba(200,220,255,.28)');hl.addColorStop(1,'rgba(0,0,0,0)');
+      ctx.fillStyle=hl;ctx.fillRect(x-pr,y-pr,pr*2,pr*2);
+      ctx.restore();
+      ctx.beginPath();ctx.arc(x,y,pr,0,Math.PI*2);
+      ctx.strokeStyle=isG?'rgba(20,90,40,.45)':'rgba(90,20,30,.45)';ctx.lineWidth=1.2;ctx.stroke();
+    }
+  }
+}
+
+// ╔═══════════════════════════════════════════════════════════════════╗
+// ║  SECTION 9 — GAME STATE                                         ║
+// ╚═══════════════════════════════════════════════════════════════════╝
+const G={
+  board:null,turn:1,gameOver:true,
+  p1:'deep',p2:'master',
+  selCell:null,validMvs:[],hov:null,lastMv:null,
+  logs:[],gameNum:1,
+  stats:{p1:0,p2:0,draw:0},
+  busy:false,paused:false,turnStartTime:0,
+  humanTurn(){
+    if(this.gameOver)return false;
+    return(this.turn===1?this.p1:this.p2)==='human';
+  }
+};
+
+// ╔═══════════════════════════════════════════════════════════════════╗
+// ║  SECTION 10 — UI HELPERS                                        ║
+// ╚═══════════════════════════════════════════════════════════════════╝
+function aiLabel(t){return t==='master'?'Master AI':t==='deep'?'Deep AI':t==='ultra'?'Ultra AI':'Человек'}
+function aiShort(t){return t==='master'?'Master':t==='deep'?'Deep':t==='ultra'?'Ultra':'Чел'}
+
+function setStatus(txt,cls){
+  const el=document.getElementById('status');
+  el.textContent=txt;
+  el.style.color=cls==='g'?'#33dd66':cls==='r'?'#ee5544':cls==='think'?'#4488cc':'#3a5478';
+  el.style.borderColor=cls==='think'?'#1e4480':'#0a1a38';
+}
+
+function updateScore(){
+  if(!G.board)return;
+  const{p1,p2,em}=countBd(G.board);
+  document.getElementById('sc1').textContent=p1;
+  document.getElementById('sc2').textContent=p2;
+  document.getElementById('sb1').classList.toggle('active',G.turn===1&&!G.gameOver);
+  document.getElementById('sb2').classList.toggle('active',G.turn===2&&!G.gameOver);
+
+  let t1s=0,t1c=0,t2s=0,t2c=0,t1n=0,t2n=0,t1d=0,t2d=0;
+  let t1cap=0,t2cap=0,t1cl=0,t1j=0,t2cl=0,t2j=0;
+  for(const l of G.logs){
+    if(l.pl===1){t1s+=l.elapsed||0;t1c++;t1n+=l.nodes||0;t1d=Math.max(t1d,l.depth||0);t1cap+=l.caps;l.type==='clone'?t1cl++:t1j++}
+    else{t2s+=l.elapsed||0;t2c++;t2n+=l.nodes||0;t2d=Math.max(t2d,l.depth||0);t2cap+=l.caps;l.type==='clone'?t2cl++:t2j++}
+  }
+  document.getElementById('stats').innerHTML=
+    `<span>Ходов: <span class="hi">${G.logs.length}</span></span>`+
+    `<span>Пустых: <span class="hi">${em}</span></span>`+
+    `<span class="dot g" style="width:7px;height:7px;margin-right:2px"></span>`+
+    `<span>[${aiShort(G.p1)}] t̄: <span class="hi">${t1c?Math.round(t1s/t1c):0}мс</span></span>`+
+    `<span>cap: <span class="hi">${t1cap}</span></span>`+
+    `<span>к/п: <span class="hi">${t1cl}/${t1j}</span></span>`+
+    `<span>н/х: <span class="hi">${t1c?Math.round(t1n/t1c/1000):0}k</span></span>`+
+    `<span>d: <span class="hi">${t1d}</span></span>`+
+    `<span style="margin-left:8px"><span class="dot r" style="width:7px;height:7px;margin-right:2px"></span>`+
+    `[${aiShort(G.p2)}] t̄: <span class="hi">${t2c?Math.round(t2s/t2c):0}мс</span></span>`+
+    `<span>cap: <span class="hi">${t2cap}</span></span>`+
+    `<span>к/п: <span class="hi">${t2cl}/${t2j}</span></span>`+
+    `<span>н/х: <span class="hi">${t2c?Math.round(t2n/t2c/1000):0}k</span></span>`+
+    `<span>d: <span class="hi">${t2d}</span></span>`+
+    `<span style="margin-left:8px">W: <span class="hi">${G.stats.p1}·${G.stats.p2}·${G.stats.draw}</span></span>`;
+}
+
+function logRow(html){
+  const log=document.getElementById('log');
+  log.insertAdjacentHTML('beforeend',html);
+  log.scrollTop=log.scrollHeight;
+}
+
+/**
+ * Форматирование оценки:
+ * - Deep AI:   показывает прогноз в фишках (+3фш, -1фш, ✓WIN)
+ * - Master AI: показывает композитный скор (+746, -333)
+ * - Всегда с точки зрения Зелёных (pl=1 → как есть, pl=2 → инвертируем)
+ */
+function fmtEval(s,pl,aiType){
+  if(s===null||s===undefined)return{txt:'—',cls:'neu'};
+  const v=pl===1?s:-s;                // нормализуем к точке зрения Зелёных
+
+  if(Math.abs(v)>=WIN_ELIM/2){        // терминальная позиция
+    return v>0?{txt:'✓WIN',cls:'win'}:{txt:'✗LOSS',cls:'loss'};
+  }
+
+  if(aiType==='deep'){
+    const pcs=Math.round(v/100);
+    const sign=pcs>0?'+':'';
+    return{txt:`${sign}${pcs}фш`, cls:pcs>0?'pos':pcs<0?'neg':'neu'};
+  }
+
+  const cls=v>50?'pos':v<-50?'neg':'neu';
+  return{txt:(v>0?'+':'')+v, cls};
+}
+
+// ╔═══════════════════════════════════════════════════════════════════╗
+// ║  SECTION 11 — GAME LOGIC                                        ║
+// ╚═══════════════════════════════════════════════════════════════════╝
+function newGame(){
+  G.busy=false;G.paused=false;
+  const btn=document.getElementById('btn-pause');
+  if(btn){btn.textContent='⏸ ПАУЗА';btn.style.borderColor='';btn.style.color=''}
+  G.p1=document.getElementById('p1sel').value;
+  G.p2=document.getElementById('p2sel').value;
+  G.board=createBoard();G.turn=1;G.gameOver=false;
+  G.selCell=null;G.validMvs=[];G.hov=null;G.lastMv=null;G.logs=[];
+  document.getElementById('game-label').textContent='игра #'+G.gameNum;
+  document.getElementById('log').innerHTML=
+    '<div class="lrow hdr"><span class="n">#</span><span>Игрок</span><span>Тип</span><span>Ход</span><span>+cap</span><span>Счёт</span><span>Eval</span><span>Время</span><span>Узлы</span></div>';
+  logRow(`<div class="lsep">Игра #${G.gameNum} · Зел [${aiLabel(G.p1)}] vs Кр [${aiLabel(G.p2)}]</div>`);
+  drawBoard();updateScore();setStatus('Ход зелёных','');
+  scheduleNext();
+}
+
+function stopGame(){
+  if(G.gameOver||!G.board)return;
+  G.gameOver=true;G.paused=false;
+  const btn=document.getElementById('btn-pause');
+  if(btn){btn.textContent='⏸ ПАУЗА';btn.style.borderColor='';btn.style.color=''}
+  setStatus('Остановлено','r');
+  logRow('<div class="lsep" style="color:#ee5544;border-color:#501520">Остановлено</div>');
+  G.selCell=null;G.validMvs=[];drawBoard();
+}
+
+function togglePause(){
+  if(G.gameOver)return;
+  G.paused=!G.paused;
+  const btn=document.getElementById('btn-pause');
+  btn.textContent=G.paused?'▶ ПРОДОЛЖИТЬ':'⏸ ПАУЗА';
+  btn.style.borderColor=G.paused?'#2a5a1e':'';
+  btn.style.color=G.paused?'#55bb33':'';
+  if(!G.paused)scheduleNext();else setStatus('Пауза','');
+}
+
+function scheduleNext(){
+  if(G.gameOver||G.busy)return;
+  if(G.paused){setStatus('Пауза','');return}
+  G.turnStartTime=Date.now();
+  if(G.humanTurn()){
+    setStatus(`Ход ${G.turn===1?'зелёных':'красных'}`,'');return;
+  }
+  const at=G.turn===1?G.p1:G.p2;
+  setStatus(`${G.turn===1?'Зел':'Кр'} [${aiShort(at)}] думает…`,'think');
+  G.busy=true;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>runAI()));
+}
+
+function runAI(){
+  if(G.gameOver){G.busy=false;return}
+  const pl=G.turn,at=pl===1?G.p1:G.p2;
+  const result=getAIMove(G.board,pl,at);
+  G.busy=false;
+  if(!result){fillBoard(G.board,3-pl);endGame();return}
+  applyAndLog(result.mv,pl,result.score,result.nodes,result.elapsed,result.depth,result.extraAI);
+}
+
+function applyAndLog(mv,pl,score,nodes,elapsed,depth,extraAI){
+  const{board:nb,caps}=applyMoveBd(G.board,mv);
+  G.board=nb;G.lastMv=mv;
+  const{p1,p2}=countBd(nb);
+  const n=G.logs.length+1,type=mv.type;
+  const aiType=pl===1?G.p1:G.p2;
+  G.logs.push({pl,mv,score,nodes:nodes||0,elapsed:elapsed||0,caps,type,depth:depth||0,p1,p2,extraAI,aiType});
+
+  const ev=fmtEval(score,pl,aiType);
+  const plCls=pl===1?'g':'r';
+  const plName=`${pl===1?'Зел':'Кр'} (${aiShort(aiType)})`;
+  const typeCls=type==='clone'?'clone':'jump';
+  const typeName=type==='clone'?'клон':'прыжок';
+  const nd=nodes?Math.round(nodes/1000)+'k':'—';
+  const tm=elapsed!==undefined?elapsed+'мс':'—';
+
+  logRow(
+    `<div class="lrow">`+
+    `<span class="n">${n}</span>`+
+    `<span class="who ${plCls}">${plName}</span>`+
+    `<span class="tp ${typeCls}">${typeName}</span>`+
+    `<span class="mv">(${mv.fq},${mv.fr})→(${mv.tq},${mv.tr})</span>`+
+    `<span class="cap">+${caps}</span>`+
+    `<span class="sc">${p1}:${p2}</span>`+
+    `<span class="ev ${ev.cls}">${ev.txt}</span>`+
+    `<span class="tm">${tm}</span>`+
+    `<span class="nd">${nd}</span>`+
+    `</div>`);
+
+  if(extraAI){
+    const tagCls=extraAI.label==='Deep'?'deep-tag':'master-tag';
+    let sub=`<div class="lrow-sub"><span class="${tagCls}">[${extraAI.label}]</span> `+
+      `Глубина: <b>${depth}/${extraAI.targetD}</b> &nbsp;|&nbsp; `+
+      `Лимит: <b>${extraAI.limitMs}мс</b> &nbsp;|&nbsp; `;
+
+    if(extraAI.label==='Deep'&&score!==null){
+      const pd=(pl===1?score:-score)/100;
+      if(Math.abs(pd)>=WIN_ELIM/200){
+        sub+=`Прогноз: <b>${pd>0?'✓ ПОБЕДА':'✗ ПОРАЖЕНИЕ'}</b> &nbsp;|&nbsp; `;
+      }else{
+        sub+=`Прогноз: <b>${pd>0?'+':''}${Math.round(pd)}</b> фишек &nbsp;|&nbsp; `;
+      }
+    }
+    sub+=`PV: <span class="pv">${extraAI.pv}</span></div>`;
+    logRow(sub);
+  }
+
+  G.turn=3-pl;drawBoard();updateScore();
+  const{p1:np1,p2:np2,em}=countBd(nb);
+  if(np1===0||np2===0||em===0){endGame();return}
+  const nextMv=allMovesBd(G.board,G.turn);
+  if(nextMv.length===0){
+    logRow(`<div class="lsep">${G.turn===1?'Зел':'Кр'} без ходов → конец</div>`);
+    fillBoard(G.board,3-G.turn);endGame();return;
+  }
+  scheduleNext();
+}
+
+function endGame(){
+  G.gameOver=true;
+  const{p1,p2}=countBd(G.board);
+  let rc,rt,rs;
+  if(p1>p2){G.stats.p1++;rc='w1';rs='ПОБЕДА ЗЕЛЁНЫХ';rt=`${p1}:${p2} (+${p1-p2})`}
+  else if(p2>p1){G.stats.p2++;rc='w2';rs='ПОБЕДА КРАСНЫХ';rt=`${p2}:${p1} (+${p2-p1})`}
+  else{G.stats.draw++;rc='draw';rs='НИЧЬЯ';rt=`${p1}:${p2}`}
+  logRow(`<div class="lresult ${rc}">${rs} ${rt}</div>`);
+  setStatus(`${rs} ${rt}`,rc==='w1'?'g':rc==='w2'?'r':'');
+  G.gameNum++;drawBoard();updateScore();
+}
+
+// ╔═══════════════════════════════════════════════════════════════════╗
+// ║  SECTION 12 — HUMAN INPUT                                       ║
+// ╚═══════════════════════════════════════════════════════════════════╝
+function onCanvasClick(e){
+  if(!G.humanTurn()||G.gameOver||G.busy)return;
+  const cv=document.getElementById('gc'),rect=cv.getBoundingClientRect();
+  const{q,r}=p2h(e.clientX-rect.left,e.clientY-rect.top,_rCx,_rCy,_rSz);
+  if(Math.max(Math.abs(q),Math.abs(r),Math.abs(-q-r))>RAD)return;
+  const key=hk(q,r);
+  if(!(key in G.board)||G.board[key]===-1){G.selCell=null;G.validMvs=[];drawBoard();return}
+  const pl=G.turn;
+  if(G.board[key]===pl){
+    if(G.selCell&&G.selCell.q===q&&G.selCell.r===r){G.selCell=null;G.validMvs=[]}
+    else{
+      const mvs=allMovesBd(G.board,pl).filter(m=>m.fq===q&&m.fr===r);
+      G.selCell=mvs.length?{q,r}:null;G.validMvs=mvs;
+    }
+    drawBoard();return;
+  }
+  if(G.selCell){
+    const mv=G.validMvs.find(m=>m.tq===q&&m.tr===r);
+    G.selCell=null;G.validMvs=[];
+    if(mv){applyAndLog(mv,pl,null,0,Date.now()-G.turnStartTime,0,null)}
+    else drawBoard();
+  }
+}
+
+function onCanvasMove(e){
+  if(!G.humanTurn()||G.gameOver)return;
+  const cv=document.getElementById('gc'),rect=cv.getBoundingClientRect();
+  const{q,r}=p2h(e.clientX-rect.left,e.clientY-rect.top,_rCx,_rCy,_rSz);
+  G.hov=Math.max(Math.abs(q),Math.abs(r),Math.abs(-q-r))<=RAD?{q,r}:null;
+  drawBoard();
+}
+
+// ╔═══════════════════════════════════════════════════════════════════╗
+// ║  SECTION 13 — EXPORT LOG                                        ║
+// ╚═══════════════════════════════════════════════════════════════════╝
+function exportLog(){
+  const{p1,p2}=G.board?countBd(G.board):{p1:'?',p2:'?'};
+  let s=`HEXXAGON ARENA — Игра #${G.gameNum-1}\n`;
+  s+=`Зелёные [${aiLabel(G.p1)}] vs Красные [${aiLabel(G.p2)}]\n`;
+  s+=`Итог: Зел ${p1} — ${p2} Кр\n${'─'.repeat(90)}\n`;
+  s+=` #  | Игрок        | Тип     | Откуда → Куда    | +cap | Счёт  | Eval    | Время  | Узлы  | Глуб\n`;
+  s+=`${'─'.repeat(90)}\n`;
+  for(let i=0;i<G.logs.length;i++){
+    const l=G.logs[i];
+    const who=(l.pl===1?'Зел':'Кр ')+` (${aiShort(l.aiType)})`;
+    const tp=l.type==='clone'?'клон   ':'прыжок ';
+    const fr=`(${String(l.mv.fq).padStart(2)},${String(l.mv.fr).padStart(2)})`;
+    const to=`(${String(l.mv.tq).padStart(2)},${String(l.mv.tr).padStart(2)})`;
+    const ev=l.score!=null?String(l.score).padStart(6):'     —';
+    const tm=l.elapsed!=null?(l.elapsed+'мс').padStart(6):'     —';
+    const nd=l.nodes?(Math.round(l.nodes/1000)+'k').padStart(5):'    —';
+    s+=`${String(i+1).padStart(3)} | ${who.padEnd(12)}| ${tp}| ${fr} → ${to} | +${String(l.caps).padStart(2)}  | ${(l.p1+':'+l.p2).padEnd(5)} | ${ev} | ${tm} | ${nd} | ${String(l.depth||0).padStart(3)}\n`;
+    if(l.extraAI)s+=`      ↳ [${l.extraAI.label}] Лимит: ${l.extraAI.limitMs}мс | Глуб: ${l.depth}/${l.extraAI.targetD} | PV: ${l.extraAI.pv}\n`;
+  }
+  s+=`${'─'.repeat(90)}\nСерия: Зел ${G.stats.p1} · Кр ${G.stats.p2} · Ничья ${G.stats.draw}\n`;
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([s],{type:'text/plain;charset=utf-8'}));
+  a.download=`arena_${new Date().toISOString().slice(0,19).replace(/:/g,'-')}.txt`;
+  a.click();
+}
+
+// ╔═══════════════════════════════════════════════════════════════════╗
+// ║  SECTION 14 — INIT                                              ║
+// ╚═══════════════════════════════════════════════════════════════════╝
+window.addEventListener('load',()=>{
+  const cv=document.getElementById('gc');
+  cv.addEventListener('click',onCanvasClick);
+  cv.addEventListener('mousemove',onCanvasMove);
+  cv.addEventListener('mouseleave',()=>{G.hov=null;drawBoard()});
+  window.addEventListener('resize',()=>{drawBoard();updateScore()});
+  G.board=createBoard();G.gameOver=true;
+  drawBoard();updateScore();
+  setStatus('Выберите настройки и нажмите ▶ НОВАЯ ИГРА','');
+});
+</script>
+</body>
+</html>
